@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cacophony module console</title>
+<style>
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #e9e7e1; color: #17140f; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; background: #ffc52e; }
+  header strong { font-size: 16px; margin-right: 8px; }
+  button, select { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid #17140f; background: #fff; }
+  #status { padding: 8px 16px; }
+  main { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; }
+  figure { margin: 0; } figcaption { font-weight: 600; margin-bottom: 6px; }
+  iframe { width: 360px; height: 660px; border: 0; border-radius: 16px; background: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Module console</strong>
+  <select id="module"></select>
+  <button data-cmd="launch">Launch</button>
+  <button data-cmd="start">Start</button>
+  <button data-cmd="restart">Restart</button>
+  <button data-cmd="end">End</button>
+  <button data-cmd="dropConnections">Drop connections</button>
+  <button id="client">Open a participant tab</button>
+</header>
+<div id="status"></div>
+<main><figure><figcaption>Host view</figcaption><iframe id="host"></iframe></figure></main>
+<p style="padding:0 16px">Each participant opens in its own tab, because a tab is what identifies a participant.</p>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let last = {};
+  async function refresh() {
+    last = await (await fetch('/state')).json();
+    if (!$('module').options.length) $('module').append(...last.modules.map((m) => new Option(m.name, m.id)));
+    if (($('host').dataset.url || '') !== (last.hostUrl || '')) {
+      $('host').dataset.url = last.hostUrl || '';
+      $('host').src = last.hostUrl || 'about:blank';
+    }
+    const a = last.activity;
+    $('status').textContent = [
+      last.participants.length + ' participants',
+      a ? a.id + ': ' + (a.failure || a.phase) : 'lobby',
+      a && a.phase === 'preparing' && last.startBlocker,
+    ].filter(Boolean).join(' · ');
+  }
+  document.querySelectorAll('[data-cmd]').forEach((b) => {
+    b.onclick = async () => {
+      const r = await fetch('/' + b.dataset.cmd, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: $('module').value }),
+      });
+      if (!r.ok) alert((await r.json()).error);
+      refresh();
+    };
+  });
+  $('client').onclick = () => window.open(last.joinUrl, '_blank', 'noopener');
+  refresh();
+  setInterval(refresh, 1000);
+</script>
+</body>
+</html>
