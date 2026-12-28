@@ -14,9 +14,23 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 
 ( i=0; while true; do adb exec-out screencap -p > "shots/test-$(printf %03d $i).png"; i=$((i+1)); sleep 1.5; done ) &
 camera=$!
-( cd host_app && flutter test integration_test --timeout 8m )
+adb logcat -c
+adb logcat -b all -v time > shots/test-logcat.txt &
+logger=$!
+# --timeout only counts once the test is running, so a lost connection to the
+# app needs a limit of its own.
+( cd host_app && timeout --kill-after=20 360 flutter test integration_test --timeout 5m --verbose ) > shots/test-output.txt 2>&1
 result=$?
-kill $camera
+kill $camera $logger
+grep -E "tests? passed|tests? failed|No tests were found|❌|✅|Hosting on" shots/test-output.txt
+if [ $result -ne 0 ]; then
+  echo "::error::Device test exited with $result (124 means it hit the time limit)"
+  echo "== App and system events"
+  grep -E "ANR in|am_anr|am_crash|am_kill|am_proc_died|am_proc_start|FATAL|Fatal signal|lowmemorykiller|has died|OutOfMemory|E/flutter|I/flutter" shots/test-logcat.txt |
+    grep -E "cacophony|webview|nexuslauncher|system_server|flutter|FATAL|Fatal|lowmemory" | tail -80
+  echo "== End of the test tool's output"
+  grep -vE "^ *$|Unzipping|Downloading" shots/test-output.txt | cut -c1-300 | tail -100
+fi
 
 adb logcat -c
 adb uninstall io.github.pkuehne.cacophony > /dev/null 2>&1
