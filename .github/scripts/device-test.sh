@@ -5,6 +5,12 @@ set -uo pipefail
 mkdir -p shots
 adb shell settings put global window_animation_scale 0
 adb shell settings put system screen_off_timeout 1800000
+# Android otherwise covers the screen with a dialog when any app stops
+# responding, including the emulator's own launcher. With this set, it closes
+# that app instead, so if ours stops responding its screen goes missing and the
+# checks below still fail.
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1
 
 ( i=0; while true; do adb exec-out screencap -p > "shots/test-$(printf %03d $i).png"; i=$((i+1)); sleep 1.5; done ) &
 camera=$!
