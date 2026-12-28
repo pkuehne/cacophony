@@ -27,7 +27,7 @@ Cacophony is the platform. Activities are self-contained web modules that plug i
 
 ## Build
 
-You need Flutter 3.50 or later, plus the Android SDK or Xcode.
+You need Flutter 3.50 or later, plus the Android SDK with Java 21, or Xcode.
 
 ```sh
 cd host_app
