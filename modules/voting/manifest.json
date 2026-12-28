@@ -1,0 +1,16 @@
+{
+  "id": "io.github.pkuehne.voting",
+  "name": "Group Vote",
+  "version": "1.0.0",
+  "sdkVersion": 1,
+  "description": "Ask a question, vote anonymously and see what the group thinks.",
+  "icon": "🗳️",
+  "hostEntry": "host.html",
+  "participantEntry": "participant.html",
+  "participantAssets": ["participant.js", "shared.js", "voting.css"],
+  "minParticipants": 2,
+  "maxParticipants": 30,
+  "supportsLateJoin": true,
+  "supportsHostParticipation": true,
+  "storage": { "schemaVersion": 1, "persistent": true }
+}

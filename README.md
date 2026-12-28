@@ -1,0 +1,64 @@
+# Cacophony
+
+Host group games and decisions from one phone. Everyone else scans a QR code and plays in their
+browser. No accounts, no internet, no app to install for guests.
+
+Cacophony is the platform. Activities are self-contained web modules that plug into it.
+
+**Install on Android:**
+[cacophony.apk](https://github.com/pkuehne/cacophony/releases/latest/download/cacophony.apk)
+([newest test build](https://github.com/pkuehne/cacophony/releases/tag/test-latest))
+
+## Try it
+
+1. Open the link above on an Android phone (7.0 or later) and allow your browser to install apps.
+2. Connect the phone to Wi-Fi, or turn on its hotspot.
+3. Create a room and scan the code with another phone on the same network.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `host_app/lib/core/` | The platform in pure Dart: room, servers, protocol, storage. No Flutter imports. |
+| `host_app/lib/ui/` | Native host screens and the WebView that runs a module's host page. |
+| `participant_shell/` | What guests load: join, reconnect, follow the host. |
+| `module_sdk/dist/` | `party-sdk.js` and the optional `party-ui.css`. |
+| `modules/` | Bundled activities. Each folder with a `manifest.json` is picked up automatically. |
+| `integration_tests/` | Browser end-to-end test. |
+
+## Build
+
+You need Flutter 3.50 or later, plus the Android SDK with Java 21, or Xcode.
+
+```sh
+cd host_app
+dart run tool/bundle.dart   # packs the shell, SDK and modules; repeat after changing any of them
+flutter run --release
+```
+
+iOS needs your own signing team: open `host_app/ios/Runner.xcworkspace`, choose it under
+*Signing & Capabilities*, then use `flutter run --release`.
+
+## Test
+
+```sh
+cd host_app
+dart run tool/bundle.dart
+flutter test                              # units, behaviour features, host screens
+node ../integration_tests/e2e.cjs         # real modules in Chromium (needs Playwright)
+flutter test integration_test             # on a connected device or emulator
+```
+
+The platform's behaviour is specified in [`host_app/test/features/`](host_app/test/features).
+
+## Docs
+
+- [Write a module](docs/MODULE_GUIDE.md)
+- [Protocol](docs/PROTOCOL.md)
+- [Testing, coverage and the physical-device checklist](docs/TESTING.md)
+- [Known limitations](docs/LIMITATIONS.md)
+
+## Release
+
+1. Set `version` in `host_app/pubspec.yaml` and write `docs/releases/<version>.md`.
+2. Merge to `main`, then tag that commit `v<version>`. CI tests, builds and publishes it.

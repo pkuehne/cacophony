@@ -1,0 +1,15 @@
+{
+  "id": "io.github.pkuehne.taprace",
+  "name": "Tap Race",
+  "version": "1.0.0",
+  "sdkVersion": 1,
+  "description": "First to fifty taps wins. Latecomers sit this one out.",
+  "icon": "👆",
+  "hostEntry": "host.html",
+  "participantEntry": "participant.html",
+  "participantAssets": ["participant.js", "race.css"],
+  "minParticipants": 1,
+  "maxParticipants": 30,
+  "supportsLateJoin": false,
+  "supportsHostParticipation": false
+}

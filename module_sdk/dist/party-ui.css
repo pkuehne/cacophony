@@ -1,0 +1,54 @@
+/* Optional shared look for modules. Plain elements first, few classes. */
+:root {
+  --ink: #17140f;
+  --muted: #625c52;
+  --page: #ffffff;
+  --well: #f1f0ec;
+  --line: #d6d3ca;
+  --sun: #ffc52e;
+  --go: #0b6e4f;
+  --stop: #c4311b;
+  --radius: 14px;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0 auto;
+  max-width: 640px;
+  padding: 20px max(20px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  background: var(--page);
+  color: var(--ink);
+  font: 17px/1.45 system-ui, -apple-system, Roboto, sans-serif;
+  overflow-wrap: anywhere;
+}
+[hidden] { display: none !important; }
+h1 { font-size: 1.75rem; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 16px; text-wrap: balance; }
+h2 { font-size: 1.1rem; font-weight: 700; margin: 28px 0 10px; }
+p { margin: 0 0 12px; }
+.muted { color: var(--muted); }
+.stack { display: grid; gap: 10px; }
+.row { display: flex; gap: 10px; align-items: center; }
+.row > .grow { flex: 1; min-width: 0; }
+label { font-weight: 600; }
+input[type='text'], input[type='number'] {
+  width: 100%; min-height: 50px; padding: 10px 14px;
+  font: inherit; color: inherit; background: var(--page);
+  border: 2px solid var(--line); border-radius: var(--radius);
+}
+input:focus { border-color: var(--ink); outline: none; }
+.check { display: flex; gap: 12px; align-items: center; min-height: 48px; font-weight: 500; }
+.check input { width: 24px; height: 24px; accent-color: var(--ink); flex: none; }
+button {
+  min-height: 50px; padding: 10px 18px; border: 0; border-radius: var(--radius);
+  font: inherit; font-weight: 700; color: var(--ink); background: var(--well);
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+button.primary { background: var(--ink); color: #fff; }
+button.quiet { background: none; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+button.icon { width: 50px; padding: 0; flex: none; font-size: 1.2rem; }
+button:disabled { opacity: 0.45; cursor: default; }
+button:active:not(:disabled) { transform: translateY(1px); }
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+.error { color: var(--stop); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) { button { transition: transform 80ms; } }
