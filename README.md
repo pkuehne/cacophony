@@ -61,4 +61,6 @@ The platform's behaviour is specified in [`host_app/test/features/`](host_app/te
 ## Release
 
 1. Set `version` in `host_app/pubspec.yaml` and write `docs/releases/<version>.md`.
-2. Merge to `main`, then tag that commit `v<version>`. CI tests, builds and publishes it.
+2. Merge to `main`.
+3. On GitHub, open **Actions → Build → Run workflow**, choose `main`, tick **Publish** and run it.
+   CI tests and builds that commit, then creates the tag and the release.

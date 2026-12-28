@@ -3,12 +3,18 @@ name: Build
 on:
   push:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish main as a release, using the version in pubspec.yaml
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  # A push to main must not cancel a release in progress.
+  group: build-${{ github.ref }}-${{ inputs.publish || false }}
   cancel-in-progress: true
 
 env:
@@ -16,7 +22,28 @@ env:
   FLUTTER_SUPPRESS_ANALYTICS: 'true'
 
 jobs:
+  # Fails within seconds rather than after the emulator run.
+  preflight:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - if: inputs.publish || startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(sed -nE 's/^version: ([^+]+).*/\1/p' host_app/pubspec.yaml)
+          case "$GITHUB_REF" in
+            refs/heads/main|"refs/tags/v$version") ;;
+            *) echo "::error::Publish version $version from main or from tag v$version, not $GITHUB_REF_NAME"; exit 1 ;;
+          esac
+          [ -s "docs/releases/$version.md" ] || { echo "::error::docs/releases/$version.md is missing"; exit 1; }
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::v$version is already released; raise the version in pubspec.yaml"; exit 1
+          fi
+
   test:
+    needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -38,6 +65,7 @@ jobs:
         with: { name: browser-screenshots, path: shots, if-no-files-found: ignore }
 
   android:
+    needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -93,6 +121,7 @@ jobs:
         with: { name: device-screenshots, path: shots, if-no-files-found: ignore }
 
   ios:
+    needs: preflight
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
@@ -119,16 +148,14 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: apk, path: apk }
       - name: Publish the version
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: inputs.publish || startsWith(github.ref, 'refs/tags/v')
         run: |
           version=$(sed -nE 's/^version: ([^+]+).*/\1/p' host_app/pubspec.yaml)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match pubspec version $version"; exit 1
-          fi
-          gh release create "$GITHUB_REF_NAME" apk/cacophony.apk --verify-tag --latest \
+          # Creates the tag at this commit when it does not exist yet.
+          gh release create "v$version" apk/cacophony.apk --target "$GITHUB_SHA" --latest \
             --title "Cacophony $version" --notes-file "docs/releases/$version.md"
       - name: Replace the test build
-        if: "!startsWith(github.ref, 'refs/tags/')"
+        if: "!inputs.publish && !startsWith(github.ref, 'refs/tags/')"
         run: |
           gh release delete test-latest --cleanup-tag --yes || true
           gh release create test-latest apk/cacophony.apk --prerelease --target "$GITHUB_SHA" \
