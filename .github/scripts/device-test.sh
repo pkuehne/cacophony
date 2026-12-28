@@ -28,6 +28,9 @@ if [ $result -ne 0 ]; then
   echo "== App and system events"
   grep -E "ANR in|am_anr|am_crash|am_kill|am_proc_died|am_proc_start|FATAL|Fatal signal|lowmemorykiller|has died|OutOfMemory|E/flutter|I/flutter" shots/test-logcat.txt |
     grep -E "cacophony|webview|nexuslauncher|system_server|flutter|FATAL|Fatal|lowmemory" | tail -80
+  echo "== Screens rebuilt, configuration changes and Play services"
+  grep -E "wm_relaunch|wm_create_activity|wm_destroy_activity|wm_on_create|wm_on_destroy|configuration_changed|Config changes|FontsProvider|FontsContract|fonts\.provider|gms\.persistent.*(died|kill|start|exit)|(died|kill|exit|start).*gms\.persistent|force.?stop|PACKAGE_REPLACED|Killing " shots/test-logcat.txt |
+    cut -c1-420 | tail -90
   echo "== End of the test tool's output"
   grep -vE "^ *$|Unzipping|Downloading" shots/test-output.txt | cut -c1-300 | tail -100
 fi
