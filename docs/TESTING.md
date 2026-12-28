@@ -43,3 +43,4 @@ Emulators can't answer these. **None has been done yet.** Record device, OS vers
 | 10 | Save a question, force-quit, reopen: it's still there | AC-09 | |
 | 11 | TalkBack or VoiceOver through join, vote and host controls | NFR-07 | |
 | 12 | Ten or more real phones, voting at once | NFR-03, NFR-04 | |
+| 13 | Rename someone with the phone's own keyboard: the new name is used | FR-03.2 | |

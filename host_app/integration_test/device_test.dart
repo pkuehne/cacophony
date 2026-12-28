@@ -38,6 +38,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
     }
 
+    // enterText bypasses the system keyboard, which would otherwise attach a
+    // moment later and restore the old text.
+    tester.testTextInput.register();
+    addTearDown(tester.testTextInput.unregister);
+
     late SessionController room;
     final base = await app.loadServices();
     expect(base.bundle.invalid, isEmpty);
@@ -73,8 +78,10 @@ void main() {
     await tap(find.byTooltip('Options for Ann'));
     await tap(find.text('Rename'));
     await tester.enterText(find.byType(TextField), 'Annie');
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Annie');
     await tap(find.widgetWithText(FilledButton, 'Rename'));
-    await guest.expectMessage('session.renamed', (p) => p['name'] == 'Annie');
+    expect((await guest.expectMessage('session.renamed'))['name'], 'Annie');
     await tester.tapAt(const Offset(40, 60));
     await tester.pump(const Duration(seconds: 1));
 
