@@ -15,24 +15,65 @@ kill $camera
 adb logcat -c
 adb uninstall io.github.pkuehne.cacophony > /dev/null 2>&1
 adb install apk/cacophony.apk || exit 1
-adb shell monkey -p io.github.pkuehne.cacophony -c android.intent.category.LAUNCHER 1 > /dev/null
-sleep 8
-# Taps the centre of the first node whose description or text matches $1.
-tap() {
-  adb shell uiautomator dump /sdcard/ui.xml > /dev/null
-  local b
-  b=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -m1 -E "(text|content-desc)=\"$1" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
-  if [ -z "$b" ]; then echo "Release build: no \"$1\" on screen"; adb exec-out screencap -p > shots/release-missing.png; return 1; fi
-  read -r x1 y1 x2 y2 <<< "$b"
-  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
-  sleep 3
+app=io.github.pkuehne.cacophony
+
+# Prints the centre of the first node whose text or description matches $1.
+# Flutter describes its screen only once an inspector has connected, and that
+# takes a moment, so a single early look can find nothing. Hence the deadline.
+find_node() {
+  local deadline=$((SECONDS + 30)) b
+  while [ $SECONDS -lt $deadline ]; do
+    adb shell rm -f /sdcard/ui.xml
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    b=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep -m1 -E "(text|content-desc)=\"$1" |
+      sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
+    if [ -n "$b" ]; then
+      read -r x1 y1 x2 y2 <<< "$b"
+      echo $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
 }
-adb exec-out screencap -p > shots/release-home.png
-tap "Create a room" && tap "Open the room" || result=1
-adb exec-out screencap -p > shots/release-room.png
-adb shell input swipe 500 1500 500 400; sleep 1
-adb exec-out screencap -p > shots/release-activities.png
-if tap ".*Group Vote"; then sleep 5; adb exec-out screencap -p > shots/release-vote.png; else result=1; fi
+
+explain() {
+  echo "::error::Release build, launch $round: no \"$1\" within 30 seconds"
+  adb exec-out screencap -p > "shots/release-$round-missing.png"
+  echo "On screen:"
+  adb shell cat /sdcard/ui.xml 2>&1 | tr '>' '\n' | grep -oE '(package|text|content-desc)="[^"]+"' | sort | uniq -c | head -40
+  echo "Focus:"; adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"
+  echo "Problems logged:"; adb logcat -d | grep -E "FATAL|ANR in|AndroidRuntime|E/flutter|E flutter" | tail -30
+}
+
+tap() {
+  local at
+  at=$(find_node "$1") || { explain "$1"; return 1; }
+  # shellcheck disable=SC2086
+  adb shell input tap $at
+}
+
+release_round() {
+  adb shell am force-stop $app
+  local started=$SECONDS
+  adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+  find_node "Create a room" > /dev/null || { explain "Create a room"; return 1; }
+  echo "Release build, launch $round: home screen found after $((SECONDS - started))s"
+  adb exec-out screencap -p > "shots/release-$round-home.png"
+  tap "Create a room" && sleep 1 && tap "Open the room" || return 1
+  find_node ".*Scan to join" > /dev/null || { explain "Scan to join"; return 1; }
+  adb exec-out screencap -p > "shots/release-$round-room.png"
+  adb shell input swipe 500 1500 500 400; sleep 1
+  tap ".*Group Vote" || return 1
+  # Appears only after the module's own JavaScript has run in the WebView.
+  find_node ".*Write a question" > /dev/null || { explain "Write a question"; return 1; }
+  adb exec-out screencap -p > "shots/release-$round-vote.png"
+  adb shell pidof $app > /dev/null || { explain "running app"; return 1; }
+  echo "Release build, launch $round: opened a room and Group Vote"
+}
+
+for round in 1 2 3; do
+  release_round || { result=1; break; }
+done
 adb logcat -d > shots/release-logcat.txt
-if ! adb shell pidof io.github.pkuehne.cacophony > /dev/null; then echo "Release build is not running"; result=1; fi
 exit $result
