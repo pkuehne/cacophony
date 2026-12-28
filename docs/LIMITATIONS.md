@@ -17,3 +17,6 @@
 - **IPv4 only**, one room and one activity at a time.
 - **Modules are trusted code.** The sandbox around participant pages is defence in depth, not a
   basis for running modules from strangers.
+- **Releases are signed with a temporary key** kept in the CI cache. When it changes, Android refuses
+  to update the app until the old version is uninstalled, which deletes saved data. A permanent
+  signing key is needed before wider distribution or a store listing.

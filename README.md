@@ -5,8 +5,9 @@ browser. No accounts, no internet, no app to install for guests.
 
 Cacophony is the platform. Activities are self-contained web modules that plug into it.
 
-**Install the latest Android test build:**
-[cacophony.apk](https://github.com/pkuehne/cacophony/releases/download/test-latest/cacophony.apk)
+**Install on Android:**
+[cacophony.apk](https://github.com/pkuehne/cacophony/releases/latest/download/cacophony.apk)
+([newest test build](https://github.com/pkuehne/cacophony/releases/tag/test-latest))
 
 ## Try it
 
@@ -56,3 +57,8 @@ The platform's behaviour is specified in [`host_app/test/features/`](host_app/te
 - [Protocol](docs/PROTOCOL.md)
 - [Testing, coverage and the physical-device checklist](docs/TESTING.md)
 - [Known limitations](docs/LIMITATIONS.md)
+
+## Release
+
+1. Set `version` in `host_app/pubspec.yaml` and write `docs/releases/<version>.md`.
+2. Merge to `main`, then tag that commit `v<version>`. CI tests, builds and publishes it.

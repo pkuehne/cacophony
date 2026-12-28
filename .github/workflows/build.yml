@@ -103,20 +103,34 @@ jobs:
         working-directory: host_app
 
   release:
-    needs: [test, android, device]
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/claude/')
+    needs: [test, android, device, ios]
+    if: >-
+      github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/claude/') ||
+      startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: apk, path: apk }
+      - name: Publish the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(sed -nE 's/^version: ([^+]+).*/\1/p' host_app/pubspec.yaml)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match pubspec version $version"; exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" apk/cacophony.apk --verify-tag --latest \
+            --title "Cacophony $version" --notes-file "docs/releases/$version.md"
       - name: Replace the test build
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+        if: "!startsWith(github.ref, 'refs/tags/')"
         run: |
           gh release delete test-latest --cleanup-tag --yes || true
           gh release create test-latest apk/cacophony.apk --prerelease --target "$GITHUB_SHA" \
             --title "Test build ${{ github.run_number }}" \
-            --notes "Android test build. Open this page on your phone, download cacophony.apk and allow your browser to install apps. If it won't install over an earlier test build, uninstall that one first."
+            --notes "Android test build. Open this page on your phone, download cacophony.apk and allow your browser to install apps. If it won't install over an earlier build, uninstall that one first."
