@@ -1,8 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Android 17 (API 37) guards LAN sockets with this runtime permission for
-         apps that target it. We target 36, where it is not enforced; see
-         docs/LIMITATIONS.md before raising the target. -->
+    <!-- Android 17 (API 37) drops LAN connections, incoming ones too, until the
+         person allows this. Apps that target 36 are exempt only if they don't
+         declare it. We must keep declaring and asking: 1.0.0 and 1.1.0 declared
+         it, and for phones that had those, removing it would not restore access. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>
     <application
         android:label="Cacophony"

@@ -16,6 +16,12 @@ class HelpScreen extends StatelessWidget {
           'The code updates by itself.',
     ),
     (
+      'Android asks about nearby devices',
+      'Choose Allow. Otherwise Android stops everyone from reaching this phone, and their browsers '
+          'say the connection timed out. To change it later, open this phone’s settings for '
+          'Cacophony, then Permissions, then Nearby devices.',
+    ),
+    (
       'Keep this app open',
       'The room runs on this phone. If you switch apps or lock the screen, people are disconnected. '
           'They reconnect by themselves when you return.',

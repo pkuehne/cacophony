@@ -7,6 +7,7 @@
 | Host screens | `host_app/test/host_ui_test.dart` | Real widgets, room and guests; the WebView is replaced |
 | Browser | `integration_tests/e2e.cjs` | Real shell, SDK and modules in Chromium |
 | Device | `host_app/integration_test/` | Android emulator in CI: real WebView, network and storage |
+| Guest from outside | `.github/scripts/lan-test.sh` | The release APK on Android 17, reached from outside the emulator |
 
 CI runs all of them on every push, and compiles the iOS app.
 
