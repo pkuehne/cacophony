@@ -3,7 +3,7 @@ description: "Local-first party platform: host from one phone, everyone joins in
 publish_to: none
 
 # CI replaces the build number (after +) with its run number.
-version: 1.1.0+10100
+version: 1.1.1+10101
 
 environment:
   sdk: ^3.14.4

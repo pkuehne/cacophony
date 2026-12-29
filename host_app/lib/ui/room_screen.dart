@@ -10,6 +10,7 @@ import 'invite_card.dart';
 import 'log_screen.dart';
 import 'people.dart';
 import 'services.dart';
+import 'system.dart';
 import 'theme.dart';
 
 class RoomScreen extends StatefulWidget {
@@ -26,6 +27,7 @@ class _RoomScreenState extends State<RoomScreen> {
   late final StreamSubscription<void> _changes;
   DateTime? _hiddenAt;
   bool _wasInterrupted = false;
+  LanAccess _lanAccess = LanAccess.allowed;
 
   SessionController get s => widget.session;
 
@@ -36,12 +38,14 @@ class _RoomScreenState extends State<RoomScreen> {
       if (mounted) setState(() {});
     });
     _keepAwake(true);
+    unawaited(_checkLanAccess(ask: true));
     _lifecycle = AppLifecycleListener(
       onHide: () {
         _hiddenAt = DateTime.now();
         s.log.warn('app.backgrounded');
       },
       onShow: () {
+        unawaited(_checkLanAccess());
         final away = _hiddenAt;
         _hiddenAt = null;
         if (away == null) return;
@@ -53,6 +57,19 @@ class _RoomScreenState extends State<RoomScreen> {
       },
     );
   }
+
+  Future<void> _checkLanAccess({bool ask = false}) async {
+    final system = widget.services.system;
+    var access = await system.lanAccess();
+    if (ask && access != LanAccess.allowed) access = await system.requestLanAccess();
+    if (!mounted || access == _lanAccess) return;
+    s.log.warn('network.permission', {'access': access.name});
+    setState(() => _lanAccess = access);
+  }
+
+  Future<void> _allowLanAccess() => _lanAccess == LanAccess.blocked
+      ? widget.services.system.openSettings()
+      : _checkLanAccess(ask: true);
 
   Future<void> _keepAwake(bool on) async {
     try {
@@ -172,6 +189,12 @@ class _RoomScreenState extends State<RoomScreen> {
 
   List<Widget> _notices(Activity? a) => [
     if (s.networkProblem != null && a != null) _Notice(text: s.networkProblem!),
+    if (_lanAccess != LanAccess.allowed && a != null)
+      _Notice(
+        text: 'This phone is stopping people from connecting.',
+        action: 'Allow',
+        onAction: _allowLanAccess,
+      ),
     if (s.endpointChanged)
       _Notice(
         text:
@@ -227,7 +250,24 @@ class _RoomScreenState extends State<RoomScreen> {
       children: [
         // First, because on a small phone the code fills the screen.
         if (s.pending.isNotEmpty) ...[PendingList(session: s), const SizedBox(height: 24)],
-        InviteCard(session: s),
+        if (_lanAccess == LanAccess.allowed)
+          InviteCard(session: s)
+        else ...[
+          Text('People can’t join yet', style: text.headlineSmall),
+          const SizedBox(height: 8),
+          Text(
+            _lanAccess == LanAccess.blocked
+                ? 'This phone is stopping them from connecting. In its settings for Cacophony, '
+                      'open Permissions, then Nearby devices, and choose Allow.'
+                : 'This phone needs your permission before other devices can connect to it. '
+                      'Cacophony uses it only to let people into your room.',
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _allowLanAccess,
+            child: Text(_lanAccess == LanAccess.blocked ? 'Open settings' : 'Allow'),
+          ),
+        ],
       ],
     );
     return LayoutBuilder(

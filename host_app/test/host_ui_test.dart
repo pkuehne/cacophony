@@ -11,6 +11,7 @@ import 'package:cacophony/core/storage.dart';
 import 'package:cacophony/ui/home_screen.dart';
 import 'package:cacophony/ui/people.dart';
 import 'package:cacophony/ui/services.dart';
+import 'package:cacophony/ui/system.dart';
 import 'package:cacophony/ui/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -87,12 +88,31 @@ class _RealTimeSession extends SessionController {
   void setPaused(bool paused) => Zone.root.run(() => super.setPaused(paused));
 }
 
+class _FakePhone extends PhoneSystem {
+  var access = LanAccess.allowed;
+  var answer = LanAccess.allowed;
+  final calls = <String>[];
+
+  @override
+  Future<LanAccess> lanAccess() async => access;
+
+  @override
+  Future<LanAccess> requestLanAccess() async {
+    calls.add('asked');
+    return access = answer;
+  }
+
+  @override
+  Future<void> openSettings() async => calls.add('settings');
+}
+
 class HostApp {
   HostApp(this.tester);
   final WidgetTester tester;
   final dir = Directory.systemTemp.createTempSync('cacophony_ui_');
   final hostViews = <String>[];
   var network = const [LanAddress('wlan0', '127.0.0.1', 0)];
+  final phone = _FakePhone();
   late AppServices services;
   late SessionController room;
   final guests = <Peer>[];
@@ -110,6 +130,7 @@ class HostApp {
       storage: PlatformStorage(dir),
       log: PartyLog(),
       buildHostView: (_, url) => _FakeHostView(url, hostViews),
+      system: phone,
       sessionFactory: (s) => room = _RealTimeSession(
         bundle: s.bundle,
         storage: s.storage,
@@ -315,6 +336,72 @@ void main() {
     await app.see(find.textContaining('Connect this device to Wi-Fi'));
     app.network = const [LanAddress('wlan0', '127.0.0.1', 0)];
     await app.see(find.byType(QrImageView));
+  });
+
+  scenario('opening a room asks to let guests connect', (app) async {
+    app.phone.access = LanAccess.refused;
+    await app.open();
+    await app.createRoom();
+    expect(app.phone.calls, ['asked']);
+    expect(find.text('Scan to join'), findsOneWidget);
+  });
+
+  scenario('a phone that already allows guests is not asked again', (app) async {
+    await app.open();
+    await app.createRoom();
+    expect(app.phone.calls, isEmpty);
+  });
+
+  scenario('refusing hides the useless code, and the host can think again', (app) async {
+    app.phone.access = app.phone.answer = LanAccess.refused;
+    await app.open();
+    await app.tap(find.text('Create a room'));
+    await app.tap(find.text('Open the room'));
+    await app.see(find.text('People can’t join yet'));
+    expect(find.byType(QrImageView), findsNothing);
+    app.phone.answer = LanAccess.allowed;
+    await app.tap(find.text('Allow'));
+    await app.see(find.byType(QrImageView));
+    expect(app.phone.calls, ['asked', 'asked']);
+  });
+
+  scenario('after a final refusal, settings are the way back', (app) async {
+    app.phone
+      ..access = LanAccess.refused
+      ..answer = LanAccess.blocked;
+    await app.open();
+    await app.tap(find.text('Create a room'));
+    await app.tap(find.text('Open the room'));
+    await app.tap(find.text('Open settings'));
+    expect(app.phone.calls, ['asked', 'settings']);
+    app.phone.access = LanAccess.allowed;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      app.tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await app.see(find.byType(QrImageView));
+  });
+
+  scenario('losing access during an activity is announced', (app) async {
+    await app.open();
+    await app.createRoom();
+    await app.launch('Quiz');
+    app.phone.access = LanAccess.refused;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      app.tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await app.see(find.text('This phone is stopping people from connecting.'));
+    await app.tap(find.text('Allow'));
+    await app.waitFor('the notice to go', () => find.text('Allow').evaluate().isEmpty);
   });
 
   scenario('disabled activities disappear from the list', (app) async {

@@ -12,8 +12,8 @@
   to recover from it. On iOS the host is offered a fresh start.
 - **A Play services restart on Android** can close the app if it happens in the first seconds after an
   activity opens. The WebView asks it for fonts, and Android closes apps that are still connected.
-- **Android 17:** the app targets API 36. Targeting 37 makes `ACCESS_LOCAL_NETWORK` a runtime
-  permission that must be requested before opening a room. It is declared but not yet requested.
+- **Android 17 needs permission.** Until the host allows access to nearby devices, Android silently
+  drops guests' connections and their browsers time out. The app asks when a room opens.
 - **iOS has only been compiled**, never run. The loopback WebView, local-network prompt and hotspot
   detection still need checking on a real iPhone.
 - **IPv4 only**, one room and one activity at a time.
