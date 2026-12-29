@@ -14,9 +14,26 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 
 ( i=0; while true; do adb exec-out screencap -p > "shots/test-$(printf %03d $i).png"; i=$((i+1)); sleep 1.5; done ) &
 camera=$!
-( cd host_app && flutter test integration_test --timeout 8m )
+adb logcat -c
+adb logcat -b all -v time > shots/test-logcat.txt &
+logger=$!
+# --timeout only counts once the test is running, so a lost connection to the
+# app needs a limit of its own.
+( cd host_app && timeout --kill-after=20 360 flutter test integration_test --timeout 5m --verbose ) > shots/test-output.txt 2>&1
 result=$?
-kill $camera
+kill $camera $logger
+grep -E "tests? passed|tests? failed|No tests were found|❌|✅|Hosting on" shots/test-output.txt
+if [ $result -ne 0 ]; then
+  echo "::error::Device test exited with $result (124 means it hit the time limit)"
+  echo "== App and system events"
+  grep -E "ANR in|am_anr|am_crash|am_kill|am_proc_died|am_proc_start|FATAL|Fatal signal|lowmemorykiller|has died|OutOfMemory|E/flutter|I/flutter" shots/test-logcat.txt |
+    grep -E "cacophony|webview|nexuslauncher|system_server|flutter|FATAL|Fatal|lowmemory" | tail -80
+  echo "== Screens rebuilt, configuration changes and Play services"
+  grep -E "wm_relaunch|wm_create_activity|wm_destroy_activity|wm_on_create|wm_on_destroy|configuration_changed|Config changes|FontsProvider|FontsContract|fonts\.provider|gms\.persistent.*(died|kill|start|exit)|(died|kill|exit|start).*gms\.persistent|force.?stop|PACKAGE_REPLACED|Killing " shots/test-logcat.txt |
+    cut -c1-420 | tail -90
+  echo "== End of the test tool's output"
+  grep -vE "^ *$|Unzipping|Downloading" shots/test-output.txt | cut -c1-300 | tail -100
+fi
 
 adb logcat -c
 adb uninstall io.github.pkuehne.cacophony > /dev/null 2>&1
@@ -59,6 +76,12 @@ tap() {
   adb shell input tap $at
 }
 
+# Android closes every app holding on to a provider when that provider's own
+# process dies, so it matters whether ours is on this list.
+fonts() {
+  echo "Font service, $1:" "$(adb shell dumpsys activity providers 2>/dev/null | grep -A40 "FontsProvider" | grep -E -- "-> [0-9]+:$app" | tr -s ' ' | sort -u | tr '\n' ';')"
+}
+
 release_round() {
   adb shell am force-stop $app
   local started=$SECONDS
@@ -66,9 +89,11 @@ release_round() {
   find_node "Create a room" > /dev/null || { explain "Create a room"; return 1; }
   echo "Release build, launch $round: home screen found after $((SECONDS - started))s"
   adb exec-out screencap -p > "shots/release-$round-home.png"
+  fonts home
   tap "Create a room" && sleep 1 && tap "Open the room" || return 1
   find_node ".*Scan to join" > /dev/null || { explain "Scan to join"; return 1; }
   adb exec-out screencap -p > "shots/release-$round-room.png"
+  fonts room
   adb shell input swipe 500 1500 500 400; sleep 1
   tap ".*Group Vote" || return 1
   # Appears only after the module's own JavaScript has run in the WebView.
@@ -81,5 +106,37 @@ release_round() {
 for round in 1 2 3; do
   release_round || { result=1; break; }
 done
+
+# Runs $2 with Group Vote open, then checks that the same process still shows it.
+# $3 must appear in the event log, or the disturbance did not happen.
+survives() {
+  local before after
+  round="after $1"
+  before=$(adb shell pidof $app)
+  fonts "before $1"
+  adb logcat -b all -c
+  eval "$2"
+  sleep 8
+  adb logcat -b all -d > "shots/release-$1.txt"
+  if ! grep -qE "$3" "shots/release-$1.txt"; then echo "::error::$1 did not happen, so nothing was tested"; return 1; fi
+  after=$(adb shell pidof $app)
+  if [ -z "$before" ] || [ "$before" != "$after" ]; then
+    echo "::error::The app did not survive: $1 (process $before, then ${after:-none})"
+    grep -E "am_kill|am_crash|FATAL|has died" "shots/release-$1.txt" | tail -15
+    return 1
+  fi
+  find_node ".*Write a question" > /dev/null || { explain "Write a question"; return 1; }
+  # A frozen picture is not enough: the page must still react.
+  tap "Back to lobby" || return 1
+  tap ".*Group Vote" || return 1
+  find_node ".*Write a question" > /dev/null || { explain "Write a question"; return 1; }
+  echo "Release build: the room survived $1"
+}
+if [ $result -eq 0 ] || [ "$round" = 3 ]; then
+  survives "a rebuilt screen" "adb shell settings put secure font_weight_adjustment 300" "wm_relaunch.*$app" || result=1
+  adb shell settings put secure font_weight_adjustment 0; sleep 5
+  adb shell pidof $app > /dev/null || { round=reopen; release_round; }
+  survives "a Play services restart" "adb shell 'su 0 kill -9 \$(pidof com.google.android.gms.persistent)'" "am_proc_died.*gms.persistent" || result=1
+fi
 adb logcat -d > shots/release-logcat.txt
 exit $result
