@@ -1,7 +1,13 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../core/session.dart';
+
+const _system = MethodChannel('cacophony/system');
 
 /// The embedded browser that runs a module's host page.
 ///
@@ -37,6 +43,10 @@ class _HostViewState extends State<HostView> {
         NavigationDelegate(
           onNavigationRequest: (r) =>
               r.url.startsWith(prefix) ? NavigationDecision.navigate : NavigationDecision.prevent,
+          // See MainActivity.kt: lets go of a connection that could close the app.
+          onPageFinished: (_) {
+            if (Platform.isAndroid) unawaited(_system.invokeMethod<void>('pageLoaded'));
+          },
           onWebResourceError: (e) {
             if (e.errorType == WebResourceErrorType.webContentProcessTerminated) {
               failed('The activity crashed.');

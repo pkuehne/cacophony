@@ -79,7 +79,7 @@ tap() {
 # Android closes every app holding on to a provider when that provider's own
 # process dies, so it matters whether ours is on this list.
 fonts() {
-  echo "Font service, $1:" "$(adb shell dumpsys activity providers 2>/dev/null | grep -A40 "FontsProvider" | grep -E "[0-9]+:[a-z.]+.*(s[0-9]+/[0-9]+|/u0)" | tr -s ' ' | sort -u | tr '\n' ';' | cut -c1-500)"
+  echo "Font service, $1:" "$(adb shell dumpsys activity providers 2>/dev/null | grep -A40 "FontsProvider" | grep -E -- "-> [0-9]+:$app" | tr -s ' ' | sort -u | tr '\n' ';')"
 }
 
 release_round() {
