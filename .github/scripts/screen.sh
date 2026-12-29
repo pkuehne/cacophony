@@ -2,7 +2,8 @@
 # set $app to the app's id and $round to a name for messages and screenshots.
 # shellcheck shell=bash disable=SC2154
 
-# Prints the centre of the first node whose text or description matches $1.
+# Prints the centre of the first node whose text or description starts with $1.
+# End $1 with a double quote to match the whole of it.
 # Flutter describes its screen only once an inspector has connected, and that
 # takes a moment, so a single early look can find nothing. Hence the deadline.
 find_node() {

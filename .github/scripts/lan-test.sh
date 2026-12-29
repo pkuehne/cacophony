@@ -20,7 +20,7 @@ fail() {
   adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"
   adb shell dumpsys package $app | grep "LOCAL_NETWORK: "
   echo "process $(adb shell pidof $app)"
-  grep -E "flutter|FATAL|am_kill|GrantPermissions|PermissionController|InputDispatcher|InputReader|[Oo]bscur|[Uu]ntrusted|Dropping" shots/lan-logcat.txt | cut -c1-260 | tail -40
+  grep -E "flutter|FATAL|am_kill|GrantPermissions|PermissionController" shots/lan-logcat.txt | cut -c1-260 | tail -40
   exit 1
 }
 
@@ -41,20 +41,10 @@ expect_guest() {
   [ "$got" = "$1" ] || fail "$2: a guest got $got, not $1 (000 means no answer)"
 }
 asking() { adb shell dumpsys window | grep mCurrentFocus | grep -q GrantPermissionsActivity; }
-# Answers Android's question, which sometimes ignores a tap from a script.
 answer() {
-  local try at
-  for try in 1 2 3 4; do
-    at=$(find_node "$1") || fail "Android's question has no \"$1\""
-    # shellcheck disable=SC2086
-    adb shell input tap $at
-    for _ in 1 2 3 4; do
-      sleep 1
-      asking || { echo "Answered \"$1\" at $at, tap $try"; return 0; }
-    done
-    echo "Still asking after tap $try at $at"
-  done
-  fail "Android ignored every \"$1\""
+  tap "$1" || fail "Android's question has no $1"
+  for _ in 1 2 3 4 5; do sleep 1; asking || return 0; done
+  fail "Android did not take $1 for an answer"
 }
 open_room() {
   adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
@@ -62,9 +52,8 @@ open_room() {
 }
 
 open_room
-find_node "Allow" > /dev/null || fail "Android did not ask for permission"
+find_node 'Allow"' > /dev/null || fail "Android did not ask for permission"
 adb exec-out screencap -p > shots/lan-asked.png
-on_screen "asked"
 adb shell ss -ltn | grep -q "$address:8787" || fail "The app is not listening on $address"
 # Proves that this test can tell the difference.
 expect_guest 000 "before anyone answers"
@@ -73,11 +62,10 @@ find_node ".*People can.*t join yet.*" > /dev/null || fail "Refusing was not exp
 adb exec-out screencap -p > shots/lan-refused.png
 expect_guest 000 "after refusing"
 
-tap "Allow" || fail "No way to think again"
+tap 'Allow"' || fail "No way to think again"
 sleep 2
 find_node "Don.*t allow" > /dev/null || fail "Android did not ask again"
-on_screen "asked again"
-answer "Allow"
+answer 'Allow"'
 find_node ".*Scan to join" > /dev/null || fail "Allowing did not bring up the code"
 adb exec-out screencap -p > shots/lan-allowed.png
 expect_guest 200 "after allowing"
@@ -86,5 +74,4 @@ adb shell am force-stop $app
 open_room
 find_node ".*Scan to join" > /dev/null || fail "Asked again although it was allowed"
 expect_guest 200 "in the next room"
-adb logcat -d | grep -E "InputDispatcher|[Oo]bscur|[Uu]ntrusted|Dropping" | cut -c1-220 | tail -15
 echo "Guests can reach the published app on Android 17"
