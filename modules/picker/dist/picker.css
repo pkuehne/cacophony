@@ -1,0 +1,11 @@
+.picked { list-style: none; margin: 0 0 32px; padding: 0; display: grid; gap: 10px; }
+.picked li { padding: 14px 18px; border-radius: var(--radius); background: var(--sun); font-size: 1.5rem; font-weight: 800; line-height: 1.2; }
+.stepper { display: flex; align-items: center; justify-content: space-between; margin: 0 0 20px; padding: 10px; border-radius: 24px; background: var(--well); }
+.stepper button { width: 64px; min-height: 64px; background: var(--page); font-size: 1.75rem; }
+.stepper output { font-size: 3.5rem; font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; }
+.card { min-height: 58vh; display: grid; align-content: center; padding: 28px; border-radius: 32px; background: var(--well); text-align: center; }
+.card p { margin: 0; font-size: 1.15rem; }
+.card .muted { margin-bottom: 12px; font-size: 1rem; }
+.card.you { background: var(--sun); }
+.card.you .muted { color: var(--ink); }
+.card.you h1 { font-size: 3rem; }

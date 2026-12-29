@@ -1,0 +1,15 @@
+{
+  "id": "io.github.pkuehne.picker",
+  "name": "Pick People",
+  "version": "1.0.0",
+  "sdkVersion": 1,
+  "description": "Choose any number of people at random.",
+  "icon": "🎯",
+  "hostEntry": "host.html",
+  "participantEntry": "participant.html",
+  "participantAssets": ["participant.js", "shared.js", "picker.css"],
+  "minParticipants": 2,
+  "maxParticipants": 30,
+  "supportsLateJoin": true,
+  "supportsHostParticipation": true
+}
