@@ -14,6 +14,7 @@ const api = `http://127.0.0.1:${port}`;
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'cacophony_e2e_'));
 const VOTE = 'io.github.pkuehne.voting';
 const RACE = 'io.github.pkuehne.taprace';
+const PICK = 'io.github.pkuehne.picker';
 
 const state = async () => (await fetch(`${api}/state`)).json();
 async function cmd(name, body = {}) {
@@ -209,7 +210,98 @@ async function until(what, fn, ms = 10000) {
     await gus.click('#join-button');
     await gus.getByText('This invitation has expired').waitFor();
 
+    t('picking people: count, limits, and who is told');
+    s = await cmd('launch', { id: PICK });
+    await host.goto(s.hostUrl);
+    await host.getByText('Picking from 4 people.').waitFor();
+    assert.ok(await host.getByLabel('Fewer').isDisabled());
+    await host.check('#host-in');
+    await host.getByText('Picking from 5 people.').waitFor();
+    for (let i = 0; i < 4; i++) await host.getByLabel('More').click();
+    assert.ok(await host.getByLabel('More').isDisabled(), 'cannot ask for more people than there are');
+    await host.uncheck('#host-in');
+    await until('too many blocks Start', async () => /Only 4 people/.test((await state()).startBlocker));
+    await host.getByLabel('Fewer').click();
+    await host.getByLabel('Fewer').click();
+    await host.getByLabel('Fewer').click();
+    await host.check('#turns');
+    await until('picker ready', async () => (await state()).startBlocker === null);
+    await shot(host, 'host-picker-setup');
+    await cmd('start');
+    const guests = { Ann: ann, '<b>Ben</b>': ben, Cat: cat, Fay: fay };
+    const pickedNames = () => host.locator('#picked li').allTextContents();
+    // Each guest's screen must agree with the host's list.
+    const agree = async (names) => {
+      for (const [name, page] of Object.entries(guests)) {
+        const title = inner(page).locator('#title');
+        if (names.includes(name)) await title.getByText('It’s you!').waitFor();
+        else for (const n of names) await title.getByText(n).waitFor();
+      }
+    };
+    await until('first pick', async () => (await pickedNames()).length === 2);
+    const first = await pickedNames();
+    await agree(first);
+    await shot(host, 'host-picker');
+    await shot(guests[first[0]], 'picked');
+    await shot(guests[Object.keys(guests).find((n) => !first.includes(n))], 'not-picked');
+
+    t('picking people: turns, refresh, rename, late join, pause');
+    await host.click('#pick');
+    await until('the other two', async () => (await pickedNames()).every((n) => !first.includes(n)));
+    const second = await pickedNames();
+    for (const page of Object.values(guests)) await inner(page).getByText('Pick 2', { exact: true }).waitFor();
+    assert.equal(new Set([...first, ...second]).size, 4, 'everyone had a turn');
+    await agree(second);
+    await guests[second[0]].reload();
+    await agree(second);
+    await cmd('rename', { id: (await byName(second[0])).id, name: 'Zed' });
+    await inner(guests[second[1]]).getByText('Along with Zed.').waitFor();
+    await inner(guests[first[0]]).getByText('Zed').waitFor();
+    await inner(guests[second[0]]).getByText(`Along with ${second[1]}.`).waitFor();
+    await cmd('rename', { id: (await byName('Zed')).id, name: second[0] });
+    const hal = await join('Hal', /./);
+    for (const n of second) await inner(hal).locator('#title').getByText(n).waitFor();
+    await host.getByText('Picking from 5 people.').waitFor();
+    await cmd('pause', { value: true });
+    await until('no picking while paused', () => host.locator('#pick').isDisabled());
+    await cmd('pause', { value: false });
+    const others = (await state()).participants.map((p) => p.id);
+    const halSaw = sockets.get(hal).join('\n');
+    for (const id of others.slice(0, 4)) assert.ok(!halSaw.includes(id), 'Hal learned another participant’s id');
+
+    t('picking people: fair, never repeats within a pick, always fills the count');
+    const stats = await host.evaluate(() => {
+      const pool = ['a', 'b', 'c', 'd', 'e'];
+      const seen = Object.fromEntries(pool.map((p) => [p, 0]));
+      const pairs = new Set();
+      let bad = 0;
+      for (let i = 0; i < 20000; i++) {
+        const { chosen } = Picker.choose(pool, 2, false, new Set());
+        if (new Set(chosen).size !== 2) bad++;
+        chosen.forEach((c) => seen[c]++);
+        pairs.add(chosen.slice().sort().join(''));
+      }
+      let had = new Set();
+      const turns = [];
+      for (let i = 0; i < 500; i++) {
+        const r = Picker.choose(pool, 2, true, had);
+        if (new Set(r.chosen).size !== 2) bad++;
+        had = r.had;
+        turns.push(...r.chosen);
+      }
+      const counts = pool.map((p) => turns.filter((x) => x === p).length);
+      return { seen: Object.values(seen), pairs: pairs.size, bad, all: Picker.choose(pool, 5, true, new Set(['a'])).chosen.length,
+        spread: Math.max(...counts) - Math.min(...counts) };
+    });
+    assert.equal(stats.bad, 0);
+    assert.equal(stats.pairs, 10, 'every pair can come up');
+    for (const n of stats.seen) assert.ok(Math.abs(n - 8000) < 500, `uneven: ${stats.seen}`); // Over 7 standard deviations.
+    assert.equal(stats.all, 5);
+    assert.ok(stats.spread <= 1, `turns drifted apart: ${stats.spread}`);
+
     t('leaving, then ending the room');
+    await cmd('end');
+    await fay.getByRole('heading', { name: 'You’re in, Fay' }).waitFor();
     await fay.click('#leave');
     await fay.getByText('You left the room').waitFor();
     await until('fay gone', async () => !(await byName('Fay')));

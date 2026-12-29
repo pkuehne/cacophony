@@ -128,6 +128,7 @@ survives() {
   find_node ".*Write a question" > /dev/null || { explain "Write a question"; return 1; }
   # A frozen picture is not enough: the page must still react.
   tap "Back to lobby" || return 1
+  sleep 1; adb shell input swipe 500 1500 500 400; sleep 1
   tap ".*Group Vote" || return 1
   find_node ".*Write a question" > /dev/null || { explain "Write a question"; return 1; }
   echo "Release build: the room survived $1"

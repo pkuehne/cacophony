@@ -16,7 +16,7 @@ modules/mygame/
     participant.js
 ```
 
-`dist/` may be hand-written, as in the two bundled modules, or the output of any framework build.
+`dist/` may be hand-written, as in the bundled modules, or the output of any framework build.
 
 ```sh
 cd host_app
@@ -29,7 +29,7 @@ participants in browser tabs. Add `--lan` to join from real phones. Re-run both 
 change. When it works there, `flutter run` includes it in the app.
 
 `modules/taprace` is the smallest complete example. `modules/voting` adds storage, private state
-and host participation.
+and host participation. `modules/picker` tells some people something the others don't see.
 
 ## Manifest
 
