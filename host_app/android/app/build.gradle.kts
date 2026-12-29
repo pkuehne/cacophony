@@ -29,10 +29,22 @@ android {
         versionName = flutter.versionName
     }
 
+    // CI provides the permanent key through these variables. See "Signing key" in the README.
+    val keystore = System.getenv("CACOPHONY_KEYSTORE")
+    if (keystore != null) {
+        signingConfigs.create("release") {
+            storeFile = file(keystore)
+            storeType = "PKCS12"
+            storePassword = System.getenv("CACOPHONY_KEYSTORE_PASSWORD")
+            keyAlias = "cacophony"
+            keyPassword = System.getenv("CACOPHONY_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
-            // Test builds are signed with the debug key. A store release needs its own.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the permanent key, a local or test build falls back to the debug key.
+            signingConfig = signingConfigs.getByName(if (keystore != null) "release" else "debug")
         }
     }
 }
