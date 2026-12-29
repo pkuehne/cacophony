@@ -27,6 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      HAS_SIGNING_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -38,6 +39,7 @@ jobs:
             *) echo "::error::Publish version $version from main or from tag v$version, not $GITHUB_REF_NAME"; exit 1 ;;
           esac
           [ -s "docs/releases/$version.md" ] || { echo "::error::docs/releases/$version.md is missing"; exit 1; }
+          [ "$HAS_SIGNING_KEY" = true ] || { echo "::error::The signing key secrets are missing. See 'Signing key' in the README"; exit 1; }
           if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "::error::v$version is already released; raise the version in pubspec.yaml"; exit 1
           fi
@@ -73,8 +75,12 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: '21' }
-      # Reusing one debug key lets a new test build install over the last one.
-      # It is a throwaway: if the cache expires, uninstall the app once.
+      - name: Unpack the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: .github/scripts/signing-key.sh unpack
+      # Only used when there is no permanent key, as in a fork.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.android/debug.keystore
@@ -87,7 +93,16 @@ jobs:
       - run: .github/scripts/setup-flutter.sh
       - run: flutter build apk --release --build-number=${{ github.run_number }}
         working-directory: host_app
+        env:
+          CACOPHONY_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       - run: mkdir apk && cp host_app/build/app/outputs/flutter-apk/app-release.apk apk/cacophony.apk && ls -l apk
+      - name: Check who signed the APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: .github/scripts/signing-key.sh check apk/cacophony.apk
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cacophony.p12"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: apk, path: apk }
 

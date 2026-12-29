@@ -64,3 +64,24 @@ The platform's behaviour is specified in [`host_app/test/features/`](host_app/te
 2. Merge to `main`.
 3. On GitHub, open **Actions → Build → Run workflow**, choose `main`, tick **Publish** and run it.
    CI tests and builds that commit, then creates the tag and the release.
+
+### Signing key
+
+Android only installs an update signed with the same key as the version it replaces. **Losing the key
+means nobody can update without uninstalling, which deletes their saved data.** Keep a copy of the
+file and its password somewhere safe outside GitHub, such as a password manager.
+
+To create it once, with a JDK installed. It asks you to choose a password:
+
+```sh
+keytool -genkeypair -keystore cacophony.p12 -storetype PKCS12 -alias cacophony \
+  -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=Cacophony"
+base64 < cacophony.p12 | tr -d '\n' > cacophony.p12.txt
+```
+
+In **Settings → Secrets and variables → Actions**, add two repository secrets:
+
+- `ANDROID_KEYSTORE_BASE64`: the contents of `cacophony.p12.txt`. Delete that file afterwards.
+- `ANDROID_KEYSTORE_PASSWORD`: the password.
+
+Without them, test builds use a throwaway key and publishing is refused.
