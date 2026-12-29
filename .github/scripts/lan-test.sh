@@ -8,7 +8,21 @@ app=io.github.pkuehne.cacophony
 address=10.0.2.15 # Where the emulator delivers forwarded connections.
 round=lan
 . "$(dirname "$0")/screen.sh"
-fail() { echo "::error::$1"; adb exec-out screencap -p > shots/lan-failed.png; adb logcat -d > shots/lan-logcat.txt; exit 1; }
+on_screen() {
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -oE '(text|content-desc)="[^"]+"' | cut -c1-160 | sed "s/^/  $1: /"
+}
+fail() {
+  echo "::error::$1"
+  adb exec-out screencap -p > shots/lan-failed.png
+  adb logcat -d > shots/lan-logcat.txt
+  on_screen "on screen"
+  adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"
+  adb shell dumpsys package $app | grep "LOCAL_NETWORK: "
+  echo "process $(adb shell pidof $app)"
+  grep -E "flutter|FATAL|AndroidRuntime|am_kill|Killing|has died|GrantPermissions|PermissionController" shots/lan-logcat.txt | cut -c1-260 | tail -40
+  exit 1
+}
 
 adb shell settings put global window_animation_scale 0
 adb shell settings put global hide_error_dialogs 1
@@ -34,6 +48,7 @@ open_room() {
 open_room
 find_node "Allow" > /dev/null || fail "Android did not ask for permission"
 adb exec-out screencap -p > shots/lan-asked.png
+on_screen "asked"
 adb shell ss -ltn | grep -q "$address:8787" || fail "The app is not listening on $address"
 # Proves that this test can tell the difference.
 expect_guest 000 "before anyone answers"
@@ -45,6 +60,7 @@ expect_guest 000 "after refusing"
 tap "Allow" || fail "No way to think again"
 sleep 2
 find_node "Don.*t allow" > /dev/null || fail "Android did not ask again"
+on_screen "asked again"
 tap "Allow" || fail "Could not allow"
 find_node ".*Scan to join" > /dev/null || fail "Allowing did not bring up the code"
 adb exec-out screencap -p > shots/lan-allowed.png
