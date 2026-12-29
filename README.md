@@ -60,10 +60,16 @@ The platform's behaviour is specified in [`host_app/test/features/`](host_app/te
 
 ## Release
 
-1. Set `version` in `host_app/pubspec.yaml` and write `docs/releases/<version>.md`.
-2. Merge to `main`.
-3. On GitHub, open **Actions → Build → Run workflow**, choose `main`, tick **Publish** and run it.
-   CI tests and builds that commit, then creates the tag and the release.
+Changes collect on `main` until there is enough for a release. Each merge there updates only the
+[test build](https://github.com/pkuehne/cacophony/releases/tag/test-latest).
+
+- **With each change** users would notice, add a line to `docs/releases/unreleased.md`. Leave the
+  version alone.
+- **To release,** open a pull request that moves those lines into `docs/releases/<version>.md` and
+  sets `version` in `host_app/pubspec.yaml`. **Merging it publishes that version**, once CI passes.
+
+The build number follows from the version, so that anyone can reproduce it: `1.2.3` is
+`1.2.3+10203`. CI refuses anything else.
 
 ### Signing key
 
@@ -85,3 +91,7 @@ In **Settings → Secrets and variables → Actions**, add two repository secret
 - `ANDROID_KEYSTORE_PASSWORD`: the password.
 
 Without them, test builds use a throwaway key and publishing is refused.
+
+## Licence
+
+[Apache 2.0](LICENSE). Modules you write are yours, under any licence you like.

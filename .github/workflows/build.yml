@@ -1,21 +1,18 @@
 name: Build
 
+# Merging a new version to main publishes it. Every other build replaces the test build.
 on:
   push:
+    branches: ['**']
   workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish main as a release, using the version in pubspec.yaml
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 concurrency:
+  group: build-${{ github.ref }}
   # A push to main must not cancel a release in progress.
-  group: build-${{ github.ref }}-${{ inputs.publish || false }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   FLUTTER_VERSION: 3.50.4
@@ -25,24 +22,20 @@ jobs:
   # Fails within seconds rather than after the emulator run.
   preflight:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      publish: ${{ steps.check.outputs.publish }}
     env:
       GH_TOKEN: ${{ github.token }}
+      IS_FORK: ${{ github.event.repository.fork }}
       HAS_SIGNING_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - if: inputs.publish || startsWith(github.ref, 'refs/tags/v')
-        run: |
-          version=$(sed -nE 's/^version: ([^+]+).*/\1/p' host_app/pubspec.yaml)
-          case "$GITHUB_REF" in
-            refs/heads/main|"refs/tags/v$version") ;;
-            *) echo "::error::Publish version $version from main or from tag v$version, not $GITHUB_REF_NAME"; exit 1 ;;
-          esac
-          [ -s "docs/releases/$version.md" ] || { echo "::error::docs/releases/$version.md is missing"; exit 1; }
-          [ "$HAS_SIGNING_KEY" = true ] || { echo "::error::The signing key secrets are missing. See 'Signing key' in the README"; exit 1; }
-          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            echo "::error::v$version is already released; raise the version in pubspec.yaml"; exit 1
-          fi
+      - run: .github/scripts/release-check-test.sh
+      - id: check
+        shell: bash # Unlike the default, fails when the check does, not only when tee does.
+        run: .github/scripts/release-check.sh | tee -a "$GITHUB_OUTPUT"
 
   test:
     needs: preflight
@@ -91,7 +84,7 @@ jobs:
             -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
             -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
       - run: .github/scripts/setup-flutter.sh
-      - run: flutter build apk --release --build-number=${{ github.run_number }}
+      - run: flutter build apk --release
         working-directory: host_app
         env:
           CACOPHONY_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -151,30 +144,28 @@ jobs:
         working-directory: host_app
 
   release:
-    needs: [test, android, device, ios]
-    if: >-
-      github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/claude/') ||
-      startsWith(github.ref, 'refs/tags/v')
+    needs: [preflight, test, android, device, ios]
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/claude/')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.preflight.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: apk, path: apk }
       - name: Publish the version
-        if: inputs.publish || startsWith(github.ref, 'refs/tags/v')
+        if: needs.preflight.outputs.publish == 'true'
         run: |
-          version=$(sed -nE 's/^version: ([^+]+).*/\1/p' host_app/pubspec.yaml)
-          # Creates the tag at this commit when it does not exist yet.
-          gh release create "v$version" apk/cacophony.apk --target "$GITHUB_SHA" --latest \
-            --title "Cacophony $version" --notes-file "docs/releases/$version.md"
+          # Creates the tag at this commit.
+          gh release create "v$VERSION" apk/cacophony.apk --target "$GITHUB_SHA" --latest \
+            --title "Cacophony $VERSION" --notes-file "docs/releases/$VERSION.md"
       - name: Replace the test build
-        if: "!inputs.publish && !startsWith(github.ref, 'refs/tags/')"
+        if: needs.preflight.outputs.publish != 'true'
         run: |
           gh release delete test-latest --cleanup-tag --yes || true
           gh release create test-latest apk/cacophony.apk --prerelease --target "$GITHUB_SHA" \
