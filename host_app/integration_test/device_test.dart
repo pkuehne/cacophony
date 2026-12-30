@@ -38,6 +38,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
     }
 
+    // The list of activities is longer than a small screen.
+    Future<void> openActivity(String name) async {
+      await waitFor('the lobby', () => find.text('Activities').evaluate().isNotEmpty);
+      await tester.scrollUntilVisible(find.text(name), 200, scrollable: find.byType(Scrollable).first);
+      await tap(find.text(name));
+    }
+
     // enterText bypasses the system keyboard, which would otherwise attach a
     // moment later and restore the old text.
     tester.testTextInput.register();
@@ -66,7 +73,7 @@ void main() {
     await guest.adopt();
 
     // The module's own JavaScript connects over loopback and reports ready.
-    await tap(find.text('Tap Race'));
+    await openActivity('Tap Race');
     await waitFor('the module to run in the WebView', () => room.startBlocker == null);
     final instance = room.activity!.instanceId;
     final page = room.activity!.pageId;
@@ -98,7 +105,7 @@ void main() {
 
     await tap(find.text('Back to lobby'));
     await waitFor('the lobby', () => guest.place == 'lobby');
-    await tap(find.text('Group Vote'));
+    await openActivity('Group Vote');
     await waitFor('the second module', () => room.activity?.notReadyReason == 'Write a question.');
 
     await tap(find.text('Back to lobby'));

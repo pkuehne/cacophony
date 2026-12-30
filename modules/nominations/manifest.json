@@ -1,0 +1,15 @@
+{
+  "id": "io.github.pkuehne.nominations",
+  "name": "Nominations",
+  "version": "1.0.0",
+  "sdkVersion": 1,
+  "description": "Nominate anyone and say why, anonymously.",
+  "icon": "🏅",
+  "hostEntry": "host.html",
+  "participantEntry": "participant.html",
+  "participantAssets": ["participant.js", "shared.js", "nominations.css"],
+  "minParticipants": 2,
+  "maxParticipants": 30,
+  "supportsLateJoin": true,
+  "supportsHostParticipation": true
+}

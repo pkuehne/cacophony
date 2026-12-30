@@ -30,6 +30,7 @@ change. When it works there, `flutter run` includes it in the app.
 
 `modules/taprace` is the smallest complete example. `modules/voting` adds storage, private state
 and host participation. `modules/picker` tells some people something the others don't see.
+`modules/nominations` collects free text and keeps results private until the host shows them.
 
 ## Manifest
 

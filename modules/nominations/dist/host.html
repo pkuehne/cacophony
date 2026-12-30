@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nominations</title>
+<link rel="stylesheet" href="party-ui.css">
+<link rel="stylesheet" href="nominations.css">
+</head>
+<body>
+
+<section id="setup">
+  <h1>What are the nominations for?</h1>
+  <div class="stack">
+    <label for="title">Title (optional)</label>
+    <input id="title" type="text" maxlength="100" placeholder="Player of the season" autocomplete="off">
+  </div>
+  <h2 id="limit-label">Nominations per person</h2>
+  <div class="stepper" role="group" aria-labelledby="limit-label">
+    <button type="button" id="fewer" class="icon" aria-label="Fewer">−</button>
+    <output id="limit" aria-live="polite">1</output>
+    <button type="button" id="more" class="icon" aria-label="More">+</button>
+  </div>
+  <label class="check"><input type="checkbox" id="host-in"> I’m nominating too</label>
+  <p id="setup-hint" class="muted" role="status">Press Start when everyone is here.</p>
+  <div class="stack">
+    <button type="button" id="open" class="primary" hidden>Open nominations</button>
+    <button type="button" id="back" hidden>Back to the results</button>
+  </div>
+</section>
+
+<section id="collecting" hidden>
+  <h1 class="heading"></h1>
+  <p class="tally" id="tally"></p>
+  <p class="muted" id="tally-label"></p>
+  <div id="host-form" class="panel" hidden></div>
+  <button type="button" id="close" class="primary wide">Close nominations</button>
+</section>
+
+<section id="closed" hidden>
+  <h1 class="heading"></h1>
+  <p id="visibility" class="muted" role="status"></p>
+  <p id="merging" class="notice" role="status" hidden></p>
+  <ul id="results" class="results"></ul>
+  <div class="stack" style="margin-top:28px">
+    <button type="button" id="show" class="primary">Show everyone</button>
+    <button type="button" id="next">Start another round</button>
+  </div>
+</section>
+
+<script src="party-sdk.js"></script>
+<script src="shared.js"></script>
+<script src="host.js"></script>
+</body>
+</html>

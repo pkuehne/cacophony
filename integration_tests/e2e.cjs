@@ -15,6 +15,7 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'cacophony_e2e_'));
 const VOTE = 'io.github.pkuehne.voting';
 const RACE = 'io.github.pkuehne.taprace';
 const PICK = 'io.github.pkuehne.picker';
+const NOMINATE = 'io.github.pkuehne.nominations';
 
 const state = async () => (await fetch(`${api}/state`)).json();
 async function cmd(name, body = {}) {
@@ -298,6 +299,132 @@ async function until(what, fn, ms = 10000) {
     for (const n of stats.seen) assert.ok(Math.abs(n - 8000) < 500, `uneven: ${stats.seen}`); // Over 7 standard deviations.
     assert.equal(stats.all, 5);
     assert.ok(stats.spread <= 1, `turns drifted apart: ${stats.spread}`);
+
+    t('nominations: one each by default, required fields, edit and withdraw');
+    s = await cmd('launch', { id: NOMINATE });
+    await host.goto(s.hostUrl);
+    await until('nominations ready', async () => (await state()).startBlocker === null);
+    await host.fill('#title', 'Player of the season');
+    assert.equal(await host.locator('#limit').textContent(), '1');
+    assert.ok(await host.getByLabel('Fewer').isDisabled());
+    await shot(host, 'host-nominations-setup');
+    await cmd('start');
+    const nominate = async (page, who, why, button = 'Nominate') => {
+      await page.locator('#nominee').fill(who);
+      await page.locator('#reason').fill(why);
+      await page.getByRole('button', { name: button, exact: true }).click();
+      await page.getByRole('heading', { name: who.trim(), exact: true }).waitFor();
+    };
+    await inner(ann).getByText('Player of the season').waitFor();
+    const send = inner(ann).getByRole('button', { name: 'Nominate', exact: true });
+    await inner(ann).getByRole('button', { name: 'Cat', exact: true }).click();
+    assert.equal(await inner(ann).locator('#nominee').inputValue(), 'Cat');
+    assert.ok(await send.isDisabled(), 'a reason is required');
+    await inner(ann).locator('#reason').fill('   ');
+    assert.ok(await send.isDisabled(), 'spaces are not a reason');
+    await shot(ann, 'nominate');
+    await nominate(inner(ann), 'Cat', 'Always turns up');
+    assert.ok(await inner(ann).locator('#nominee').isHidden(), 'one each by default');
+    await inner(ann).getByRole('button', { name: 'Edit' }).click();
+    assert.equal(await inner(ann).locator('#reason').inputValue(), 'Always turns up');
+    await nominate(inner(ann), 'Coach Benjamin', 'Never gives up on us', 'Save changes');
+    await inner(ann).getByRole('button', { name: 'Withdraw' }).click();
+    await inner(ann).locator('#nominee').waitFor();
+    await host.getByText('0 of 5').waitFor();
+    await nominate(inner(ann), 'Coach Benjamin', '<img src=x onerror=alert(1)>');
+    await shot(ann, 'nominated');
+
+    t('nominations: spellings, refresh, late join, pause, removal');
+    await nominate(inner(ben), 'Benji', 'Great goals');
+    await nominate(inner(cat), 'benji ', 'Great hair');
+    await nominate(inner(fay), 'Benji', 'Myself, honestly');
+    await host.getByText('4 of 5').waitFor();
+    assert.ok(!(await host.locator('body').innerText()).includes('Great goals'), 'the host sees nothing until nominations close');
+    await shot(host, 'host-nominating');
+    await ann.reload();
+    await inner(ann).getByRole('heading', { name: 'Coach Benjamin' }).waitFor();
+    const ivy = await join('Ivy', /./);
+    await inner(ivy).getByText('Who?').waitFor();
+    await inner(hal).getByRole('button', { name: 'Ivy', exact: true }).waitFor(); // Offered as a name at once.
+    await cmd('pause', { value: true });
+    await until('no nominating while paused', () => inner(ivy).locator('#nominee').isDisabled());
+    await cmd('pause', { value: false });
+    await nominate(inner(ivy), 'Nobody', 'To be thrown away');
+    await cmd('remove', { id: (await byName('Ivy')).id });
+    await host.getByText('4 of 5').waitFor();
+
+    t('nominations: results are the host’s until shown, and never say who');
+    await host.click('#close');
+    const listed = () => host.locator('#results > li').evaluateAll((all) => all.map((li) => [
+      li.querySelector('h2').textContent, li.querySelector('.count').textContent, li.querySelectorAll('.reasons li').length]));
+    assert.deepEqual(await listed(), [['Benji', '3 people', 3], ['Coach Benjamin', '1 person', 1]]);
+    await inner(hal).getByText('Nominations have closed').waitFor();
+    await shot(host, 'host-nominations');
+    await hal.waitForTimeout(200);
+    assert.ok(!sockets.get(hal).join('\n').includes('Great goals'), 'Hal received a reason before the host showed them');
+
+    t('nominations: merge, undo, show everyone');
+    await host.getByRole('button', { name: 'Merge another name with Benji' }).click();
+    await host.getByText('Which name also means Benji?').waitFor();
+    await shot(host, 'host-merging');
+    await host.getByRole('button', { name: 'Coach Benjamin is the same as Benji' }).click();
+    assert.deepEqual(await listed(), [['Benji', '4 people', 4]]);
+    await host.getByText('Includes Coach Benjamin').waitFor();
+    await host.getByRole('button', { name: 'Undo merging' }).click();
+    assert.equal((await listed()).length, 2);
+    await host.click('#show');
+    await inner(hal).getByText('Great goals').waitFor();
+    await inner(hal).getByText('<img src=x').waitFor();
+    await host.getByText('Everyone can see').waitFor();
+    await host.getByRole('button', { name: 'Merge another name with Benji' }).click();
+    await host.getByRole('button', { name: 'Coach Benjamin is the same as Benji' }).click();
+    await inner(hal).getByText('4 people').waitFor();
+    await shot(hal, 'nomination-results');
+    const halGot = sockets.get(hal).join('\n');
+    for (const n of ['Ann', 'Cat', 'Fay']) {
+      const id = (await byName(n)).id;
+      assert.ok(!halGot.includes(id), 'Hal learned another participant’s id');
+    }
+
+    t('nominations: another round, with a higher limit and the host');
+    await host.click('#next');
+    await inner(hal).getByText('Great goals').waitFor(); // Still there while the host sets up.
+    await host.click('#back');
+    await host.click('#next');
+    await host.getByLabel('More').click();
+    await host.check('#host-in');
+    await host.click('#open');
+    await inner(ann).getByRole('heading', { name: 'Nominations' }).waitFor();
+    await nominate(inner(ann), 'Dee', 'Kind');
+    await inner(ann).getByText('1 of 2 nominations left').waitFor();
+    await inner(ann).locator('#nominee').fill('DEE');
+    await inner(ann).locator('#reason').fill('Kinder');
+    await send.click();
+    await inner(ann).getByText('You’ve already nominated DEE').waitFor();
+    await nominate(inner(ann), 'Dee Smith', 'Funny');
+    assert.ok(await inner(ann).locator('#nominee').isHidden());
+    await nominate(host, 'dee', 'From the host');
+    await host.getByText('2 of 6').waitFor();
+    // The host page enforces the rules, whatever a guest's page sends.
+    const refused = await ann.frames().find((f) => f !== ann.mainFrame() && f.url().includes('participant')).evaluate(async () => {
+      const party = await PartySDK.participant();
+      const round = party.shared.round;
+      const attempt = (type, p) => party.sendAction(type, p).then(() => 'accepted', (e) => e.message);
+      return [
+        await attempt('nominate', { round, name: 'Third', reason: 'x' }),
+        await attempt('nominate', { round, id: party.private.mine[0].id, name: 'x'.repeat(61), reason: 'x' }),
+        await attempt('nominate', { round, id: party.private.mine[0].id, name: 'x', reason: 'x'.repeat(301) }),
+        await attempt('nominate', { round: round - 1, name: 'Late', reason: 'x' }),
+        await attempt('cheat', { round }),
+      ];
+    });
+    assert.deepEqual(refused.map((m) => m.split(' ').slice(0, 2).join(' ')),
+      ['You’ve used', 'Say who', 'Say why,', 'Nominations have', 'Unknown action.']);
+    await host.click('#close');
+    assert.deepEqual(await listed(), [['dee', '2 people', 2], ['Dee Smith', '1 person', 1]]);
+    await host.getByRole('button', { name: /^Merge another name with dee$/i }).click();
+    await host.getByRole('button', { name: 'Dee Smith is the same as' }).click();
+    assert.deepEqual((await listed()).map((x) => x.slice(1)), [['2 people', 3]], 'one person counts once towards a name');
 
     t('leaving, then ending the room');
     await cmd('end');

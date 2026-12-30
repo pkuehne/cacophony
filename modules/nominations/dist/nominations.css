@@ -1,0 +1,32 @@
+textarea {
+  width: 100%; padding: 12px 14px; font: inherit; color: inherit; background: var(--page);
+  border: 2px solid var(--line); border-radius: var(--radius); resize: vertical;
+}
+textarea:focus { border-color: var(--ink); outline: none; }
+.wide { width: 100%; margin-top: 24px; }
+.panel { border-top: 2px solid var(--line); margin-top: 24px; padding-top: 20px; }
+.notice { padding: 14px 18px; border-radius: var(--radius); background: var(--sun); font-weight: 700; }
+.tally { font-size: 3.4rem; line-height: 1; font-weight: 850; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+
+.stepper { display: flex; align-items: center; justify-content: space-between; margin: 0 0 12px; padding: 10px; border-radius: 24px; background: var(--well); }
+.stepper button { width: 64px; min-height: 64px; background: var(--page); font-size: 1.75rem; }
+.stepper output { font-size: 3.5rem; font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 46px; max-width: 100%; border: 2px solid transparent; font-weight: 600; }
+.chip[aria-pressed='true'] { background: var(--sun); border-color: var(--ink); opacity: 1; }
+
+.mine, .results, .reasons { list-style: none; margin: 0; padding: 0; }
+.mine, .results { display: grid; gap: 14px; }
+.mine { margin-bottom: 20px; }
+.mine > li, .results > li { padding: 18px; border-radius: 20px; background: var(--well); }
+.mine h2, .results h2 { margin: 0; font-size: 1.4rem; font-weight: 800; line-height: 1.2; min-width: 0; }
+.mine p { margin: 0 0 4px; }
+.mine h2 + p { margin: 6px 0 14px; }
+.mine button, .results button { background: var(--page); }
+.results .line { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.results .count { flex: none; padding: 3px 12px; border-radius: 99px; background: var(--page); font-weight: 700; font-variant-numeric: tabular-nums; }
+.results .top .count { background: var(--sun); }
+.results .muted { margin: 12px 0 0; }
+.results .row { margin-top: 14px; flex-wrap: wrap; }
+.reasons li { margin-top: 12px; padding-left: 14px; border-left: 3px solid var(--line); }
