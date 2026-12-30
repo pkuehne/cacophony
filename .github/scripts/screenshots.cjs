@@ -20,15 +20,16 @@ function nodes() {
   return sh('cat /sdcard/ui.xml').split('<node ').slice(1).map((n) => {
     const a = (k) => (n.match(new RegExp(`(?:^| )${k}="([^"]*)"`)) || [])[1] || '';
     const [x1, y1, x2, y2] = a('bounds').match(/\d+/g).map(Number);
-    return { label: a('text') || a('content-desc') || a('hint'), id: a('resource-id'), x: (x1 + x2) >> 1, y: (y1 + y2) >> 1 };
+    return { label: a('text') || a('content-desc') || a('hint'), field: a('class').endsWith('EditText'), x: (x1 + x2) >> 1, y: (y1 + y2) >> 1 };
   });
 }
 async function find(what) {
   for (const end = Date.now() + 40000; Date.now() < end; await sleep(500)) {
-    const hit = nodes().find((n) => (what instanceof RegExp ? what.test(n.label) : n.id === what));
+    // A number means the nth text field: Android doesn't give those a label.
+    const hit = typeof what === 'number' ? nodes().filter((n) => n.field)[what] : nodes().find((n) => what.test(n.label));
     if (hit) return hit;
   }
-  throw new Error(`Not on the phone's screen: ${what}. There is: ${nodes().map((n) => n.id + '|' + n.label).filter((x) => x !== '|').join(' / ')}`);
+  throw new Error(`Not on the phone's screen: ${what}. There is: ${nodes().map((n) => (n.field ? '[field] ' : '') + n.label).filter(Boolean).join(' / ')}`);
 }
 async function tap(what, settle = 700) {
   const n = await find(what);
@@ -65,7 +66,7 @@ const scroll = async (up) => { sh(`input swipe 540 ${up ? '700 540 1800' : '1700
   try {
     sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1`);
     await tap(/^Create a room/);
-    await type(/^Room name/, 'Friday night');
+    await type(0, 'Friday night');
     await tap(/^Approve each person/);
     await tap(/^Open the room/, 3000);
     await find(/Scan to join/);
@@ -86,11 +87,11 @@ const scroll = async (up) => { sh(`input swipe 540 ${up ? '700 540 1800' : '1700
 
     await scroll();
     await tap(/^Group Vote/, 2500);
-    await type('question', 'Where should we eat?');
-    await type(/^Option 1$/, 'Noodle bar');
-    await type(/^Option 2$/, 'Pizza');
+    await type(0, 'Where should we eat?');
+    await type(1, 'Noodle bar');
+    await type(2, 'Pizza');
     await tap(/^Add an option/);
-    await type(/^Option 3$/, 'Tacos');
+    await type(3, 'Tacos');
     await tap(/^Start$/, 1500);
     const votes = { Maya: 'Noodle bar', Leo: 'Tacos', Priya: 'Noodle bar', Sam: 'Pizza', Noor: 'Noodle bar', Ben: 'Tacos' };
     for (const [name, choice] of Object.entries(votes)) {
