@@ -46,6 +46,8 @@ const scroll = async (up) => { sh(`input swipe 540 ${up ? '700 540 1800' : '1700
 (async () => {
   fs.mkdirSync('shots', { recursive: true });
   adb('install', 'apk/cacophony.apk');
+  sh('settings put global hide_error_dialogs 1'); // The emulator's own launcher often freezes.
+  sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS');
   sh('svc wifi disable');
   sh('settings put secure show_ime_with_hard_keyboard 0');
   adb('emu', 'redir', 'add', 'tcp:18080:8787');
