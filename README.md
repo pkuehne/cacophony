@@ -65,11 +65,15 @@ Changes collect on `main` until there is enough for a release. Each merge there 
 
 - **With each change** users would notice, add a line to `docs/releases/unreleased.md`. Leave the
   version alone.
-- **To release,** open a pull request that moves those lines into `docs/releases/<version>.md` and
+- **To release,** open a pull request that moves those lines into `docs/releases/<version>.md`, sums
+  them up for app stores in `fastlane/metadata/android/en-US/changelogs/<build number>.txt`, and
   sets `version` in `host_app/pubspec.yaml`. **Merging it publishes that version**, once CI passes.
 
 The build number follows from the version, so that anyone can reproduce it: `1.2.3` is
 `1.2.3+10203`. CI refuses anything else.
+
+App stores read their listing from `fastlane/metadata/android/`. After changing how the app looks,
+run the **Screenshots** workflow and copy its result there.
 
 ### Signing key
 
