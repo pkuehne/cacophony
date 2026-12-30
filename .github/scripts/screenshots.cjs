@@ -74,7 +74,6 @@ const scroll = async (up) => { sh(`input swipe 540 ${up ? '700 540 1800' : '1700
     sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1`);
     await tap(/^Create a room/);
     await type(0, 'Friday night');
-    await tap(/^Approve each person/);
     await tap(/^Open the room/, 3000);
     await find(/Scan to join/);
     const png = PNG.sync.read(screen());

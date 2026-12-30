@@ -62,7 +62,6 @@ void main() {
     await tester.pumpWidget(app.CacophonyApp(services: Future.value(services)));
 
     await tap(find.text('Create a room'));
-    await tap(find.text('Approve each person'));
     await tap(find.text('Open the room'));
     await waitFor('the QR code', () => find.byType(QrImageView).evaluate().isNotEmpty);
     debugPrint('Hosting on ${room.address}, found ${room.availableAddresses}');

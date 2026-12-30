@@ -91,7 +91,7 @@ class _CreateRoom extends StatefulWidget {
 
 class _CreateRoomState extends State<_CreateRoom> {
   final _name = TextEditingController();
-  bool _approval = true;
+  bool _approval = false;
 
   @override
   void dispose() {
