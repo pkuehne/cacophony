@@ -63,7 +63,12 @@ const scroll = async (up) => { sh(`input swipe 540 ${up ? '700 540 1800' : '1700
     sh(`am broadcast -a com.android.systemui.demo -e command ${c}`);
   }
 
-  const browser = await chromium.launch();
+  // Guests' pages use the phone's own font, which on Android is Roboto.
+  const roboto = (family) => `<match target="pattern"><test name="family"><string>${family}</string></test>
+    <edit name="family" mode="prepend" binding="strong"><string>Roboto</string></edit></match>`;
+  fs.writeFileSync('/tmp/fonts.conf', `<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig>
+    <include>/etc/fonts/fonts.conf</include>${['sans', 'sans-serif', 'system-ui'].map(roboto).join('')}</fontconfig>`);
+  const browser = await chromium.launch({ env: { ...process.env, FONTCONFIG_FILE: '/tmp/fonts.conf' } });
   const guests = {};
   try {
     sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1`);
@@ -109,7 +114,6 @@ const scroll = async (up) => { sh(`input swipe 540 ${up ? '700 540 1800' : '1700
     if (nodes().some((n) => /^End activity/.test(n.label))) await tap(/^End activity/, 1500);
     await scroll();
     await tap(/^Pick People/, 2500);
-    sh('uiautomator dump /sdcard/ui.xml'); console.log('DUMP ' + sh('cat /sdcard/ui.xml').split('<node ').slice(1).map((n) => 'DUMP ' + n.replace(/(checkable|checked|focused|scrollable|long-clickable|password|selected|package|index|enabled)="[^"]*" ?/g, '')).join('\n'));
     await tap(/^More$/);
     await tap(/^Start$/, 2000);
     save('3-pick', screen());
