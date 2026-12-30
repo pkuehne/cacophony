@@ -89,6 +89,10 @@ jobs:
         env:
           CACOPHONY_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       - run: mkdir apk && cp host_app/build/app/outputs/flutter-apk/app-release.apk apk/cacophony.apk && ls -l apk
+      - name: Check the size of the APK
+        run: |
+          size=$(stat -c %s apk/cacophony.apk)
+          [ "$size" -le 30000000 ] || { echo "::error::The APK is $size bytes. IzzyOnDroid takes up to 30 MB"; exit 1; }
       - name: Check who signed the APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

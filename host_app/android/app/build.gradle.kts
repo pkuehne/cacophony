@@ -29,6 +29,13 @@ android {
         versionName = flutter.versionName
     }
 
+    // Compresses the engine, which halves the APK. App stores limit its size.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     // CI provides the permanent key through these variables. See "Signing key" in the README.
     val keystore = System.getenv("CACOPHONY_KEYSTORE")
     if (keystore != null) {

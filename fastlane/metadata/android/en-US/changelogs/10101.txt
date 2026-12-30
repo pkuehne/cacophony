@@ -1,0 +1,1 @@
+Fixes guests being unable to join when the host's phone runs Android 17. The app now asks for access to nearby devices when you open a room: choose Allow.

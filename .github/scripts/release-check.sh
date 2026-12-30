@@ -18,6 +18,9 @@ if ! grep -qxF "v$version" <<< "$released"; then
   newest=$(printf '%s\n' "$released" "v$version" | sort -V | tail -1)
   [ "$newest" = "v$version" ] || fail "Version $version is older than $newest, which is already released"
   [ -s "docs/releases/$version.md" ] || fail "docs/releases/$version.md is missing"
+  changelog=fastlane/metadata/android/en-US/changelogs/$want.txt
+  [ -s "$changelog" ] || fail "$changelog is missing"
+  [ "$(wc -m < "$changelog")" -le 500 ] || fail "$changelog is longer than the 500 characters app stores show"
   if [ "$GITHUB_REF" = refs/heads/main ] && [ "${IS_FORK:-false}" != true ]; then
     [ "${HAS_SIGNING_KEY:-}" = true ] || fail "The signing key secrets are missing. See 'Signing key' in the README"
     publish=true

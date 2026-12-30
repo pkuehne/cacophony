@@ -1,0 +1,25 @@
+Host games and group decisions from your phone. Everyone else scans a code and joins in their browser, on any phone. They don't need the app, an account or the internet, just the same Wi-Fi or your hotspot.
+
+<b>Activities</b>
+
+- <b>Group Vote:</b> ask a question, vote anonymously and see what the group thinks. Save questions to use again.
+- <b>Pick People:</b> choose any number of people at random. You can give everyone a turn before anyone is picked again.
+- <b>Tap Race:</b> first to fifty taps wins.
+
+<b>You run the room</b>
+
+- Approve people one by one, or let everyone in
+- Rename or remove people, lock the room, or replace its code
+- People keep their place when they refresh or lose their connection
+
+<b>Private by design</b>
+
+There are no accounts, ads or tracking, and nothing leaves your local network. That connection isn't encrypted, so don't use it for sensitive votes.
+
+<b>Good to know</b>
+
+- Keep the app open while you host. People are disconnected when you switch apps, and rejoin by themselves when you return.
+- Some guest, hotel and office networks stop devices from reaching each other. Use your phone's hotspot there.
+- On Android 17 and later, allow access to nearby devices when asked. Guests can't connect without it.
+
+Activities are self-contained web modules. The project includes a guide to writing your own.
