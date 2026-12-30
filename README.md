@@ -15,6 +15,15 @@ Cacophony is the platform. Activities are self-contained web modules that plug i
 2. Connect the phone to Wi-Fi, or turn on its hotspot.
 3. Create a room and scan the code with another phone on the same network.
 
+## Get updates
+
+[Obtainium](https://github.com/ImranR98/Obtainium) tells you about new versions and installs them:
+
+1. Install Obtainium, then open **Add App**.
+2. Paste `https://github.com/pkuehne/cacophony` as the source URL and tap **Add**.
+
+Leave **Include prereleases** off, or you will be offered every test build.
+
 ## Layout
 
 | Path | What it is |
