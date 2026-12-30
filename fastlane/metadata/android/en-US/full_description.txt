@@ -9,7 +9,7 @@ Host games and group decisions from your phone. Everyone else scans a code and j
 
 <b>You run the room</b>
 
-- Approve people one by one, or let everyone in
+- Let everyone in with the code, or approve people one by one
 - Rename or remove people, lock the room, or replace its code
 - People keep their place when they refresh or lose their connection
 

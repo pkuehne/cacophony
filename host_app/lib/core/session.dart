@@ -83,7 +83,7 @@ class SessionController {
   final String sessionId = randomToken();
   String title = '';
   RoomPhase phase = RoomPhase.stopped;
-  bool requireApproval = true;
+  bool requireApproval = false;
   bool locked = false;
   late int maxParticipants = limits.maxParticipants;
   String _invite = randomToken();
@@ -134,7 +134,7 @@ class SessionController {
 
   // ───────────────────────────── Room lifecycle ─────────────────────────────
 
-  Future<void> start({String title = '', bool requireApproval = true}) async {
+  Future<void> start({String title = '', bool requireApproval = false}) async {
     if (phase != RoomPhase.stopped) throw SessionException('This room was already started.');
     phase = RoomPhase.starting;
     this.title = title.trim();

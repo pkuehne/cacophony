@@ -74,7 +74,6 @@ const scroll = async (up) => { sh(`input swipe 540 ${up ? '700 540 1800' : '1700
     sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1`);
     await tap(/^Create a room/);
     await type(0, 'Friday night');
-    await tap(/^Approve each person/);
     await tap(/^Open the room/, 3000);
     await find(/Scan to join/);
     const png = PNG.sync.read(screen());
@@ -105,7 +104,7 @@ const scroll = async (up) => { sh(`input swipe 540 ${up ? '700 540 1800' : '1700
       await inside(guests[name]).getByRole('button', { name: choice }).click();
       await inside(guests[name]).getByText('Vote counted').waitFor();
     }
-    save('5-guest-vote', await guests.Maya.screenshot());
+    save('7-guest-vote', await guests.Maya.screenshot());
     for (let i = 0; i < 3 && !nodes().some((n) => /^Close voting/.test(n.label)); i++) await scroll();
     await tap(/^Close voting/, 1500);
     save('2-vote', screen());
@@ -113,12 +112,34 @@ const scroll = async (up) => { sh(`input swipe 540 ${up ? '700 540 1800' : '1700
     await tap(/^Back to lobby|^End$/, 1500);
     if (nodes().some((n) => /^End activity/.test(n.label))) await tap(/^End activity/, 1500);
     await scroll();
+    await tap(/^Nominations/, 2500);
+    await type(0, 'Legend of the year');
+    await tap(/^Start$/, 1500);
+    const nominations = {
+      Maya: ['Leo', 'Drove everyone home after the storm.'], Leo: ['Priya', 'Never forgets a birthday.'],
+      Priya: ['Leo', 'Fixed my bike twice and wouldn’t take a penny.'], Sam: ['Grandma Rose', 'Best Sunday dinners in town.'],
+      Noor: ['Leo', 'Always first to help.'], Ben: ['Priya', 'Organised the whole trip.'],
+    };
+    for (const [name, [who, why]] of Object.entries(nominations)) {
+      const page = inside(guests[name]);
+      await page.locator('#nominee').fill(who);
+      await page.locator('#reason').fill(why);
+      if (name === 'Priya') save('6-guest-nominate', await guests[name].screenshot());
+      await page.getByRole('button', { name: 'Nominate', exact: true }).click();
+      await page.getByText('You nominated').waitFor();
+    }
+    await tap(/^Close nominations/, 1500);
+    save('3-nominations', screen());
+
+    await tap(/^Back to lobby|^End$/, 1500);
+    if (nodes().some((n) => /^End activity/.test(n.label))) await tap(/^End activity/, 1500);
+    await scroll();
     await tap(/^Pick People/, 2500);
     await tap(/^More$/);
     await tap(/^Start$/, 2000);
-    save('3-pick', screen());
+    save('4-pick', screen());
     for (const page of Object.values(guests)) {
-      if (await inside(page).getByText('It’s you!').isVisible()) { save('4-guest-picked', await page.screenshot()); break; }
+      if (await inside(page).getByText('It’s you!').isVisible()) { save('5-guest-picked', await page.screenshot()); break; }
     }
 
     await tap(/^Back to lobby|^End$/, 1500);
@@ -130,7 +151,7 @@ const scroll = async (up) => { sh(`input swipe 540 ${up ? '700 540 1800' : '1700
       for (let i = 0; i < taps; i++) await inside(guests[name]).locator('#tap').dispatchEvent('pointerdown');
     }
     await sleep(2500);
-    save('6-race', screen());
+    save('8-race', screen());
   } catch (e) {
     console.error(`::error::${e.message}`);
     save('failed', screen());

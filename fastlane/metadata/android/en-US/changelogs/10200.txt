@@ -1,0 +1,5 @@
+New activity: Nominations. People nominate anyone and say why, and you see who was named most.
+
+People who scan the code now walk straight in. To check each one first, turn on "Approve each person" when you create a room.
+
+The download is less than half the size.

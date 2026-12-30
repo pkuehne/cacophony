@@ -54,7 +54,7 @@ class _RealTimeSession extends SessionController {
   }) : super(preferredPort: 0, networkPoll: const Duration(milliseconds: 50));
 
   @override
-  Future<void> start({String title = '', bool requireApproval = true}) =>
+  Future<void> start({String title = '', bool requireApproval = false}) =>
       Zone.root.run(() => super.start(title: title, requireApproval: requireApproval));
 
   @override
@@ -166,9 +166,9 @@ class HostApp {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  Future<void> createRoom({bool approval = true}) async {
+  Future<void> createRoom({bool approval = false}) async {
     await tap(find.text('Create a room'));
-    if (!approval) await tap(find.text('Approve each person'));
+    if (approval) await tap(find.text('Approve each person'));
     await tap(find.text('Open the room'));
     await see(find.byType(QrImageView));
   }
@@ -218,13 +218,14 @@ void main() {
     await app.open();
     await app.createRoom();
     expect(find.text('Scan to join'), findsOneWidget);
-    expect(app.room.requireApproval, isTrue);
+    final ann = await app.guest('Ann');
+    await app.waitFor('Ann to walk straight in', () => ann.place == 'lobby');
     await app.see(find.text('Activities'));
   });
 
   scenario('letting someone in from the lobby', (app) async {
     await app.open();
-    await app.createRoom();
+    await app.createRoom(approval: true);
     final ann = await app.guest('Ann');
     await app.see(find.text('Waiting to join'));
     await app.tap(find.text('Let in'));
@@ -234,7 +235,7 @@ void main() {
 
   scenario('refusing someone', (app) async {
     await app.open();
-    await app.createRoom();
+    await app.createRoom(approval: true);
     final ann = await app.guest('Ann');
     await app.tap(find.text('Refuse'));
     await app.waitFor('refusal', () => ann.place == 'rejected');
@@ -243,7 +244,7 @@ void main() {
 
   scenario('managing people during an activity never reloads it', (app) async {
     await app.open();
-    await app.createRoom(approval: false);
+    await app.createRoom();
     final ann = await app.guest('Ann');
     await app.launch('Quiz');
     await app.tap(find.text('Start'));
@@ -267,7 +268,7 @@ void main() {
 
   scenario('someone asking to join during an activity is announced', (app) async {
     await app.open();
-    await app.createRoom();
+    await app.createRoom(approval: true);
     await app.launch('Quiz');
     await app.guest('Ben');
     await app.see(find.text('Ben wants to join.'));
@@ -278,7 +279,7 @@ void main() {
 
   scenario('Start stays disabled, with the reason, until enough people joined', (app) async {
     await app.open();
-    await app.createRoom(approval: false);
+    await app.createRoom();
     await app.launch('Relay');
     await app.see(find.text('Waiting for 2 more people to join.'));
     expect(app.tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Start')).enabled, isFalse);
@@ -290,7 +291,7 @@ void main() {
 
   scenario('a crashed activity offers a fresh start', (app) async {
     await app.open();
-    await app.createRoom(approval: false);
+    await app.createRoom();
     await app.guest('Ann');
     await app.launch('Quiz');
     await app.tap(find.text('Start'));
@@ -303,7 +304,7 @@ void main() {
 
   scenario('ending a running activity asks first, then returns to the lobby', (app) async {
     await app.open();
-    await app.createRoom(approval: false);
+    await app.createRoom();
     final ann = await app.guest('Ann');
     await app.launch('Quiz');
     await app.tap(find.text('Start'));
@@ -318,7 +319,7 @@ void main() {
 
   scenario('ending the room disconnects people and returns home', (app) async {
     await app.open();
-    await app.createRoom(approval: false);
+    await app.createRoom();
     final ann = await app.guest('Ann');
     await app.tap(find.byTooltip('Room menu'));
     await app.tap(find.text('End room'));
@@ -438,7 +439,7 @@ void main() {
   ]) {
     scenario('the room fits $label', (app) async {
       await app.open(size: size, textScale: scale);
-      await app.createRoom();
+      await app.createRoom(approval: true);
       await app.guest('Bartholomew Montgomery');
       await app.see(find.text('Waiting to join'));
       await app.tap(find.byIcon(Icons.group));
